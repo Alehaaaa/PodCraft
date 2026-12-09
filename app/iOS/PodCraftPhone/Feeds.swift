@@ -209,6 +209,9 @@ struct DirectoryResult: Decodable, Identifiable, Hashable {
     var artistName: String?
     var feedUrl: String?
     var artworkUrl600: String?
+    /// Apple's genre ids, the show's own first, then its parents ("1527", "26", "1489").
+    var genreIds: [String]? = nil
+    var primaryGenreName: String? = nil
     var id: Int { collectionId }
 }
 

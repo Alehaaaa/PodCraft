@@ -725,7 +725,6 @@ struct SearchView: View {
     @State private var query = ""
     /// Every podcast in Apple's directory that matches, to open and explore without adding.
     @State private var results: [PodcastLink] = []
-    @State private var top: [PodcastLink] = []
     @State private var searching = false
 
     private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
@@ -740,63 +739,12 @@ struct SearchView: View {
     var body: some View {
         @Bindable var r = router
         NavigationStack(path: $r.search) {
-            List {
-                let q = trimmed
-                if q.isEmpty {
-                    if top.isEmpty {
-                        ContentUnavailableView("Search All Podcasts", systemImage: "magnifyingglass",
-                                               description: Text("Find any show, open it and play its episodes. Add the ones you like to your library."))
-                            .listRowBackground(Color.clear)
-                    } else {
-                        Section("Top Shows") { ForEach(top, id: \.self) { PodcastLinkRow(link: $0) } }
-                    }
-                } else {
-                    let shows = store.shows.filter { $0.title.localizedCaseInsensitiveContains(q) || $0.author.localizedCaseInsensitiveContains(q) }
-                    // Like the Mac, an episode matches by its show's name too.
-                    let matchingShows = Set(shows.map(\.id))
-                    let episodes = store.latest.filter {
-                        $0.title.localizedCaseInsensitiveContains(q) || $0.summary.localizedCaseInsensitiveContains(q)
-                            || matchingShows.contains($0.showID)
-                    }
-                    if let feed = pastedFeed {
-                        Section("Feed Address") { PodcastLinkRow(link: feed) }
-                    }
-                    if !shows.isEmpty {
-                        Section("In Your Library") {
-                            ForEach(shows) { show in
-                                NavigationLink(value: show) {
-                                    HStack(spacing: 12) {
-                                        Artwork(url: show.artwork, size: 48, radius: 8)
-                                        VStack(alignment: .leading) {
-                                            Text(show.title).font(.headline)
-                                            Text(show.author).font(.caption).foregroundStyle(.secondary)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if !episodes.isEmpty {
-                        Section("Episodes") {
-                            ForEach(episodes.prefix(50)) { e in
-                                EpisodeRow(episode: e, showsShow: true)
-                                    .listRowInsets(EdgeInsets())
-                            }
-                        }
-                    }
-                    // Shows already listed from the library aren't repeated.
-                    let others = results.filter { !matchingShows.contains($0.id) }
-                    if !others.isEmpty {
-                        Section("All Podcasts") { ForEach(others, id: \.self) { PodcastLinkRow(link: $0) } }
-                    } else if searching {
-                        ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
-                    } else if shows.isEmpty && episodes.isEmpty && pastedFeed == nil {
-                        ContentUnavailableView.search(text: q).listRowBackground(Color.clear)
-                    }
-                }
+            Group {
+                if trimmed.isEmpty { DiscoverHome() } else { searchResults }
             }
-            .navigationTitle("Search")
-            .searchable(text: $query, prompt: "All Podcasts and Your Library")
+            .navigationTitle("Discover")
+            .searchable(text: $query, prompt: "Podcasts, People and Your Library")
+            .toolbar { if trimmed.isEmpty { ToolbarItem(placement: .topBarTrailing) { DiscoverRegionMenu() } } }
             .task(id: trimmed) {
                 let q = trimmed
                 guard !q.isEmpty, pastedFeed == nil else { results = []; searching = false; return }
@@ -808,9 +756,88 @@ struct SearchView: View {
                 results = found
                 searching = false
             }
-            .task { if top.isEmpty { top = await Directory.top().compactMap(PodcastLink.init) } }
             .navigationDestination(for: RemoteShow.self) { ShowView(showID: $0.id) }
             .navigationDestination(for: PodcastLink.self) { PodcastPage(link: $0) }
+            .navigationDestination(for: DiscoverGenre.self) { DiscoverGenrePage(genre: $0) }
+            .navigationDestination(for: DiscoverPerson.self) { DiscoverPersonPage(person: $0) }
+            .navigationDestination(for: DiscoverList.self) { DiscoverListPage(list: $0) }
+        }
+    }
+
+    /// What a search finds: a pasted feed, your library, genres, people, then every podcast.
+    private var searchResults: some View {
+        List {
+            let q = trimmed
+            let shows = store.shows.filter { $0.title.localizedCaseInsensitiveContains(q) || $0.author.localizedCaseInsensitiveContains(q) }
+            // Like the Mac, an episode matches by its show's name too.
+            let matchingShows = Set(shows.map(\.id))
+            let episodes = store.latest.filter {
+                $0.title.localizedCaseInsensitiveContains(q) || $0.summary.localizedCaseInsensitiveContains(q)
+                    || matchingShows.contains($0.showID)
+            }
+            let genres = DiscoverGenre.all.filter { $0.title.localizedCaseInsensitiveContains(q) }
+            if let feed = pastedFeed {
+                Section("Feed Address") { PodcastLinkRow(link: feed) }
+            }
+            if !shows.isEmpty {
+                Section("In Your Library") {
+                    ForEach(shows) { show in
+                        NavigationLink(value: show) {
+                            HStack(spacing: 12) {
+                                Artwork(url: show.artwork, size: 48, radius: 8)
+                                VStack(alignment: .leading) {
+                                    Text(show.title).font(.headline)
+                                    Text(show.author).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if !genres.isEmpty {
+                Section("Genres") {
+                    ForEach(genres) { g in
+                        NavigationLink(value: g) {
+                            HStack(spacing: 12) {
+                                Image(systemName: g.icon).font(.headline).foregroundStyle(.white)
+                                    .frame(width: 48, height: 48)
+                                    .background(g.gradient, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                Text(g.title).font(.headline)
+                            }
+                        }
+                    }
+                }
+            }
+            if pastedFeed == nil, q.count >= 3 {
+                Section("People") {
+                    NavigationLink(value: DiscoverPerson(name: q)) {
+                        HStack(spacing: 12) {
+                            PersonAvatar(name: q, photo: nil, size: 48)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Episodes Featuring \u{201C}\(q)\u{201D}").font(.headline).lineLimit(2)
+                                Text("Across every podcast").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            if !episodes.isEmpty {
+                Section("Episodes") {
+                    ForEach(episodes.prefix(50)) { e in
+                        EpisodeRow(episode: e, showsShow: true)
+                            .listRowInsets(EdgeInsets())
+                    }
+                }
+            }
+            // Shows already listed from the library aren't repeated.
+            let others = results.filter { !matchingShows.contains($0.id) }
+            if !others.isEmpty {
+                Section("All Podcasts") { ForEach(others, id: \.self) { PodcastLinkRow(link: $0) } }
+            } else if searching {
+                ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+            } else if shows.isEmpty && episodes.isEmpty && pastedFeed == nil && genres.isEmpty && q.count < 3 {
+                ContentUnavailableView.search(text: q).listRowBackground(Color.clear)
+            }
         }
     }
 }

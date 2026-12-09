@@ -15,6 +15,7 @@
 		A1000000000000000000B004 /* AudioPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F004 /* AudioPlayer.swift */; };
 		A1000000000000000000B005 /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F005 /* NowPlayingView.swift */; };
 		A1000000000000000000B008 /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F010 /* Updater.swift */; };
+		A10000000000000000D15C01 /* Discover.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000D15C02 /* Discover.swift */; };
 		A1000000000000000000B006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F006 /* Assets.xcassets */; };
 		A1000000000000000000B007 /* PodCraft.icon in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F007 /* PodCraft.icon */; };
 		A1000000000000000000B009 /* CloudSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000F011 /* CloudSync.swift */; };
@@ -36,6 +37,7 @@
 		A1000000000000000000F004 /* AudioPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioPlayer.swift; sourceTree = "<group>"; };
 		A1000000000000000000F005 /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
 		A1000000000000000000F010 /* Updater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updater.swift; sourceTree = "<group>"; };
+		A10000000000000000D15C02 /* Discover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Discover.swift; sourceTree = "<group>"; };
 		A1000000000000000000F006 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A1000000000000000000F007 /* PodCraft.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = PodCraft.icon; path = ../Resources/PodCraft.icon; sourceTree = SOURCE_ROOT; };
 		A1000000000000000000F008 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -81,6 +83,7 @@
 				A1000000000000000000F005 /* NowPlayingView.swift */,
 				A1000000000000000000F016 /* EpisodeActions.swift */,
 				A1000000000000000000F010 /* Updater.swift */,
+				A10000000000000000D15C02 /* Discover.swift */,
 				A1000000000000000000F015 /* ImageCache.swift */,
 				A10000000000000000007F01 /* Transcripts.swift */,
 				A1000000000000000000FD01 /* Downloads.swift */,
@@ -176,6 +179,7 @@
 				A1000000000000000000B004 /* AudioPlayer.swift in Sources */,
 				A1000000000000000000B005 /* NowPlayingView.swift in Sources */,
 				A1000000000000000000B008 /* Updater.swift in Sources */,
+				A10000000000000000D15C01 /* Discover.swift in Sources */,
 				A1000000000000000000B00D /* ImageCache.swift in Sources */,
 				A10000000000000000007B01 /* Transcripts.swift in Sources */,
 				A1000000000000000000BD01 /* Downloads.swift in Sources */,
