@@ -261,6 +261,13 @@ final class Store {
         return show
     }
 
+    /// Keeps a show Discover already read, so its episodes play with the show's name and artwork.
+    func remember(_ show: RemoteShow, feed: URL) {
+        guard !isInLibrary(showID: show.id) else { return }
+        previews[show.id] = show
+        previewFeeds[show.id] = feed
+    }
+
     /// The feed a show comes from, when this iPhone knows it (followed here, or opened from the directory).
     func feedURL(for showID: String) -> URL? {
         subscriptions.first { $0.id == showID }?.url ?? previewFeeds[showID]
