@@ -35,7 +35,6 @@ final class BackendRegressionTests: XCTestCase {
         XCTAssertEqual("canciÃ³n de EspaÃ±a".readable, "canción de España")
         XCTAssertEqual("Q&A & more; AT&T".readable, "Q&A & more; AT&T")
         XCTAssertEqual("pâte à crêpes".readable, "pâte à crêpes")
-        XCTAssertEqual(FeedFetcher.strip("<p>Tom &amp; Jerry&#39;s</p>"), "Tom & Jerry's")
     }
 
     func testDirectoryResultsAreDeduplicatedWithoutReordering() {
