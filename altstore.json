@@ -19,6 +19,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "2.3",
+          "buildVersion": "202612091009",
+          "date": "2026-12-09",
+          "localizedDescription": "iPhone 2.3: Discover fixes: genre shows, people with photos, no duplicates, country in Settings, tab titles with their buttons",
+          "downloadURL": "https://raw.githubusercontent.com/Alehaaaa/PodCraft/main/altstore/PodCraft-2.3-202612091009.ipa",
+          "size": 7747695,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "2.2",
           "buildVersion": "202612090952",
           "date": "2026-12-09",
