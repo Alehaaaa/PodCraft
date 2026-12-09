@@ -166,6 +166,8 @@ struct AddShowView: View {
                 searching = false
             }
             .task { if top.isEmpty { top = await Directory.top() } }
+            .navigationDestination(for: PodcastLink.self) { PodcastPage(link: $0) }
+            .navigationDestination(for: RemoteShow.self) { ShowView(showID: $0.id) }
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .alert("Can’t Add This Show", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
                 Button("OK", role: .cancel) {}
@@ -177,12 +179,19 @@ struct AddShowView: View {
         let id = Subscription.id(for: feed)
         let followed = store.isSubscribed(feed)
         return HStack(spacing: 12) {
-            Artwork(url: artwork, size: 52, radius: 9)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.headline).lineLimit(2)
-                if !subtitle.isEmpty { Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+            // Tap the show to explore it first; the button adds it straight away.
+            NavigationLink(value: PodcastLink(feed: feed, title: title, author: subtitle, artwork: artwork)) {
+                HStack(spacing: 12) {
+                    Artwork(url: artwork, size: 52, radius: 9)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.headline).lineLimit(2)
+                        if !subtitle.isEmpty { Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
             }
-            Spacer()
+            .buttonStyle(.plain)
             if adding.contains(id) {
                 ProgressView()
             } else if followed {

@@ -560,6 +560,8 @@ struct ShowView: View {
     @Environment(Store.self) private var store
     @Environment(AudioPlayer.self) private var player
     let showID: String
+    /// Where the show was opened from (the directory), so it can be added to the library.
+    var feed: URL? = nil
     @State private var expanded = false
 
     var body: some View {
@@ -621,12 +623,19 @@ struct ShowView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { EpisodeFilterMenu(key: key) }
-                if store.isStandalone {
+                if store.isSubscribed(showID: show.id) {
                     ToolbarItem(placement: .topBarTrailing) {
                         Menu {
-                            Button("Unfollow", systemImage: "minus.circle", role: .destructive) { store.unsubscribe(showID: show.id) }
-                        } label: { Image(systemName: "ellipsis") }
+                            Section("In Your Library") {
+                                Button("Remove from Library", systemImage: "minus.circle", role: .destructive) { store.unsubscribe(showID: show.id) }
+                            }
+                        } label: { Image(systemName: "checkmark") }
+                        .accessibilityLabel("In Your Library")
                     }
+                } else if store.canAddShows, !store.isInLibrary(showID: show.id),
+                          let feedURL = feed ?? store.feedURL(for: show.id) {
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                    ToolbarItem(placement: .topBarTrailing) { AddToLibraryButton(feed: feedURL) }
                 }
             }
         } else {
@@ -714,17 +723,33 @@ struct SearchView: View {
     @Environment(Store.self) private var store
     @Environment(Router.self) private var router
     @State private var query = ""
-    @State private var findQuery: String?
+    /// Every podcast in Apple's directory that matches, to open and explore without adding.
+    @State private var results: [PodcastLink] = []
+    @State private var top: [PodcastLink] = []
+    @State private var searching = false
+
+    private var trimmed: String { query.trimmingCharacters(in: .whitespaces) }
+
+    /// A feed address typed or pasted into the search field.
+    private var pastedFeed: PodcastLink? {
+        let q = trimmed
+        guard q.contains("."), !q.contains(" "), let url = FeedReader.normalize(q) else { return nil }
+        return PodcastLink(feed: url, title: url.host ?? url.absoluteString, author: url.absoluteString)
+    }
 
     var body: some View {
         @Bindable var r = router
         NavigationStack(path: $r.search) {
             List {
-                let q = query.trimmingCharacters(in: .whitespaces)
+                let q = trimmed
                 if q.isEmpty {
-                    ContentUnavailableView("Search Your Library", systemImage: "magnifyingglass",
-                                           description: Text(store.isStandalone ? "Find shows and episodes you follow." : "Find shows and episodes from \(store.macName)."))
-                        .listRowBackground(Color.clear)
+                    if top.isEmpty {
+                        ContentUnavailableView("Search All Podcasts", systemImage: "magnifyingglass",
+                                               description: Text("Find any show, open it and play its episodes. Add the ones you like to your library."))
+                            .listRowBackground(Color.clear)
+                    } else {
+                        Section("Top Shows") { ForEach(top, id: \.self) { PodcastLinkRow(link: $0) } }
+                    }
                 } else {
                     let shows = store.shows.filter { $0.title.localizedCaseInsensitiveContains(q) || $0.author.localizedCaseInsensitiveContains(q) }
                     // Like the Mac, an episode matches by its show's name too.
@@ -733,8 +758,11 @@ struct SearchView: View {
                         $0.title.localizedCaseInsensitiveContains(q) || $0.summary.localizedCaseInsensitiveContains(q)
                             || matchingShows.contains($0.showID)
                     }
+                    if let feed = pastedFeed {
+                        Section("Feed Address") { PodcastLinkRow(link: feed) }
+                    }
                     if !shows.isEmpty {
-                        Section("Shows") {
+                        Section("In Your Library") {
                             ForEach(shows) { show in
                                 NavigationLink(value: show) {
                                     HStack(spacing: 12) {
@@ -756,25 +784,148 @@ struct SearchView: View {
                             }
                         }
                     }
-                    if store.isStandalone {
-                        Section {
-                            Button("Find “\(q)” in All Podcasts", systemImage: "plus.magnifyingglass") { findQuery = q }
-                        }
-                    }
-                    if shows.isEmpty && episodes.isEmpty && !store.isStandalone {
+                    // Shows already listed from the library aren't repeated.
+                    let others = results.filter { !matchingShows.contains($0.id) }
+                    if !others.isEmpty {
+                        Section("All Podcasts") { ForEach(others, id: \.self) { PodcastLinkRow(link: $0) } }
+                    } else if searching {
+                        ProgressView().frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                    } else if shows.isEmpty && episodes.isEmpty && pastedFeed == nil {
                         ContentUnavailableView.search(text: q).listRowBackground(Color.clear)
                     }
                 }
             }
             .navigationTitle("Search")
-            .searchable(text: $query, prompt: "Shows and Episodes")
-            .sheet(item: Binding(get: { findQuery.map { FindQuery(text: $0) } }, set: { findQuery = $0?.text })) { AddShowView(query: $0.text) }
+            .searchable(text: $query, prompt: "All Podcasts and Your Library")
+            .task(id: trimmed) {
+                let q = trimmed
+                guard !q.isEmpty, pastedFeed == nil else { results = []; searching = false; return }
+                searching = true
+                try? await Task.sleep(for: .milliseconds(350))
+                guard !Task.isCancelled else { return }
+                let found = await Directory.search(q).compactMap(PodcastLink.init)
+                guard !Task.isCancelled else { return }
+                results = found
+                searching = false
+            }
+            .task { if top.isEmpty { top = await Directory.top().compactMap(PodcastLink.init) } }
             .navigationDestination(for: RemoteShow.self) { ShowView(showID: $0.id) }
+            .navigationDestination(for: PodcastLink.self) { PodcastPage(link: $0) }
         }
     }
 }
 
-struct FindQuery: Identifiable { var text: String; var id: String { text } }
+// MARK: - Exploring
+
+/// A podcast from the directory (or a pasted feed address), to open whether or not it's in the library.
+struct PodcastLink: Hashable {
+    var feed: URL
+    var title: String
+    var author = ""
+    var artwork: URL?
+    var id: String { Subscription.id(for: feed) }
+
+    init(feed: URL, title: String, author: String = "", artwork: URL? = nil) {
+        self.feed = feed
+        self.title = title
+        self.author = author
+        self.artwork = artwork
+    }
+
+    init?(_ r: DirectoryResult) {
+        guard let feed = r.feedUrl.flatMap(URL.init(string:)) else { return nil }
+        self.init(feed: feed, title: r.collectionName, author: r.artistName ?? "",
+                  artwork: r.artworkUrl600.flatMap(URL.init(string:)))
+    }
+}
+
+struct PodcastLinkRow: View {
+    @Environment(Store.self) private var store
+    let link: PodcastLink
+
+    var body: some View {
+        NavigationLink(value: link) {
+            HStack(spacing: 12) {
+                Artwork(url: link.artwork, size: 48, radius: 8)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(link.title).font(.headline).lineLimit(2)
+                    if !link.author.isEmpty {
+                        Text(link.author).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+                if store.isSubscribed(showID: link.id) {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.podTeal)
+                        .accessibilityLabel("In your library")
+                }
+            }
+        }
+    }
+}
+
+/// A podcast's page: the library's copy when it's there, otherwise read from its feed to explore and play.
+struct PodcastPage: View {
+    @Environment(Store.self) private var store
+    let link: PodcastLink
+    @State private var failure: String?
+
+    var body: some View {
+        Group {
+            if store.show(link.id) != nil {
+                ShowView(showID: link.id, feed: link.feed)
+            } else if let failure {
+                ContentUnavailableView {
+                    Label("Can’t Open This Show", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(failure)
+                } actions: {
+                    Button("Try Again") { self.failure = nil }
+                }
+            } else {
+                VStack(spacing: 14) {
+                    Artwork(url: link.artwork, size: 220, radius: 18)
+                        .shadow(color: .black.opacity(0.25), radius: 18, y: 10)
+                    Text(link.title).font(.title2.bold()).multilineTextAlignment(.center)
+                    if !link.author.isEmpty { Text(link.author).font(.subheadline).foregroundStyle(.secondary) }
+                    ProgressView().padding(.top)
+                }
+                .padding()
+                .frame(maxHeight: .infinity, alignment: .top)
+                .task {
+                    do { try await store.preview(link.feed) } catch { failure = error.localizedDescription }
+                }
+            }
+        }
+        .navigationTitle(link.title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// The main button on a show that isn't in the library yet.
+struct AddToLibraryButton: View {
+    @Environment(Store.self) private var store
+    let feed: URL
+    @State private var adding = false
+    @State private var failure: String?
+
+    var body: some View {
+        Button {
+            adding = true
+            Task {
+                do { try await store.subscribe(to: feed) } catch { failure = error.localizedDescription }
+                adding = false
+            }
+        } label: {
+            if adding { ProgressView() } else { Label("Add", systemImage: "plus").labelStyle(.titleAndIcon) }
+        }
+        .buttonStyle(.glassProminent)
+        .disabled(adding)
+        .accessibilityLabel("Add to Library")
+        .alert("Can’t Add This Show", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK", role: .cancel) {}
+        } message: { Text(failure ?? "") }
+    }
+}
 
 // MARK: - Filters
 

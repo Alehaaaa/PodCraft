@@ -46,6 +46,9 @@ final class Store {
     @ObservationIgnored private var progressStamps: [String: Double]
     /// Shows followed in standalone mode (removed ones are kept a while as tombstones for Sync).
     private(set) var subscriptions: [Subscription]
+    /// Shows opened from the podcast directory without adding them to the library, by id (kept while the app runs).
+    private(set) var previews: [String: RemoteShow] = [:]
+    @ObservationIgnored private var previewFeeds: [String: URL] = [:]
     /// Transcripts, chapters and sponsor spans from the Mac (through Sync) for episodes streamed from their feed.
     private(set) var extras: [String: SyncExtras] = [:]
     /// Transcripts the shows publish, and ones made on this iPhone when there is none.
@@ -233,6 +236,8 @@ final class Store {
 
     func unsubscribe(showID: String) {
         guard let i = subscriptions.firstIndex(where: { $0.id == showID }) else { return }
+        // Keep it browsable, so its page stays open and its episodes keep playing.
+        if let show = show(showID) { previews[showID] = show; previewFeeds[showID] = subscriptions[i].url }
         subscriptions[i].removed = true
         subscriptions[i].updatedAt = Date()
         saveSubscriptions()
@@ -243,6 +248,31 @@ final class Store {
         }
         sync.syncSoon(after: 1)
     }
+
+    // MARK: Exploring
+
+    /// Reads a show's feed to browse and play it without adding it to the library.
+    @discardableResult
+    func preview(_ url: URL) async throws -> RemoteShow {
+        let id = Subscription.id(for: url)
+        let show = try await FeedReader.fetch(url, id: id)
+        previews[id] = show
+        previewFeeds[id] = url
+        return show
+    }
+
+    /// The feed a show comes from, when this iPhone knows it (followed here, or opened from the directory).
+    func feedURL(for showID: String) -> URL? {
+        subscriptions.first { $0.id == showID }?.url ?? previewFeeds[showID]
+    }
+
+    /// In the library: followed on this iPhone, or one of the Mac's shows.
+    func isInLibrary(showID: String) -> Bool {
+        isSubscribed(showID: showID) || shows.contains { $0.id == showID }
+    }
+
+    /// Adding a show reaches the library: this iPhone's own, or the Mac's through Sync.
+    var canAddShows: Bool { isStandalone || sync.isOn }
 
     private func saveSubscriptions() {
         if let data = try? Self.encoder.encode(subscriptions) { defaults.set(data, forKey: "subscriptions") }
@@ -396,7 +426,7 @@ final class Store {
 
     var shows: [RemoteShow] { library?.shows ?? [] }
 
-    func show(_ id: String) -> RemoteShow? { shows.first { $0.id == id } }
+    func show(_ id: String) -> RemoteShow? { shows.first { $0.id == id } ?? previews[id] }
 
     var feeds: [RemoteFeed] { library?.feeds ?? [] }
 
@@ -457,7 +487,8 @@ final class Store {
     /// The queue's episodes that are in the library now, in order.
     var queuedEpisodes: [RemoteEpisode] {
         guard !queue.isEmpty else { return [] }
-        let byID = Dictionary(allEpisodes.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let previewed = previews.values.flatMap(\.episodes)
+        let byID = Dictionary((allEpisodes + previewed).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         return queue.compactMap { byID[$0] }
     }
 
