@@ -55,7 +55,7 @@ enum FeedReader {
             return RemoteEpisode(
                 id: episodeID,
                 showID: id,
-                title: item.title.trimmingCharacters(in: .whitespacesAndNewlines),
+                title: item.title.readable.trimmingCharacters(in: .whitespacesAndNewlines),
                 summary: item.summary,
                 published: RSSDate.parse(item.pubDate) ?? .distantPast,
                 duration: RSSDate.duration(item.duration),
@@ -73,8 +73,8 @@ enum FeedReader {
         }
         .sorted { $0.published > $1.published }
         return RemoteShow(id: id,
-                          title: parser.channel.title.trimmingCharacters(in: .whitespacesAndNewlines),
-                          author: parser.channel.author.trimmingCharacters(in: .whitespacesAndNewlines),
+                          title: parser.channel.title.readable.trimmingCharacters(in: .whitespacesAndNewlines),
+                          author: parser.channel.author.readable.trimmingCharacters(in: .whitespacesAndNewlines),
                           summary: parser.channel.summary,
                           artwork: showArt,
                           episodes: episodes,

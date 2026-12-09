@@ -377,12 +377,12 @@ extension DiscoverEpisode {
         let showID = Subscription.id(for: feed)
         guard let id = SyncIDs.episode(showID: showID, guid: d.episodeGuid, media: raw) else { return nil }
         let art = (d.artworkUrl600 ?? d.artworkUrl160).flatMap(URL.init(string:))
-        episode = RemoteEpisode(id: id, showID: showID, title: d.trackName ?? "", summary: d.description ?? d.shortDescription ?? "",
+        episode = RemoteEpisode(id: id, showID: showID, title: (d.trackName ?? "").readable, summary: d.description ?? d.shortDescription ?? "",
                                 published: d.releaseDate.flatMap { Self.iso.date(from: $0) } ?? .distantPast,
                                 duration: (d.trackTimeMillis ?? 0) / 1000, position: 0, played: false,
                                 isVideo: d.episodeContentType == "video", media: media, artwork: art,
                                 hasTranscript: false, chapters: [], onMac: false)
-        show = PodcastLink(feed: feed, title: d.collectionName ?? "", author: d.artistName ?? "", artwork: art)
+        show = PodcastLink(feed: feed, title: (d.collectionName ?? "").readable, author: (d.artistName ?? "").readable, artwork: art)
     }
 }
 

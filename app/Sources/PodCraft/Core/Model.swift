@@ -416,9 +416,9 @@ extension KeyedDecodingContainer {
 extension Episode {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.init(showID: try c.decode(UUID.self, forKey: .showID), title: c.v(.title, ""),
+        self.init(showID: try c.decode(UUID.self, forKey: .showID), title: c.v(.title, "").readable,
                   published: c.v(.published, Date()), addedAt: c.v(.addedAt, Date()), duration: c.v(.duration, 0))
-        id = c.v(.id, id); summary = c.v(.summary, ""); position = c.v(.position, 0); played = c.v(.played, false)
+        id = c.v(.id, id); summary = c.v(.summary, "").readable; position = c.v(.position, 0); played = c.v(.played, false)
         lastPlayedAt = c.v(.lastPlayedAt, nil)
         chapters = c.v(.chapters, []); audioURL = c.v(.audioURL, nil); guid = c.v(.guid, nil)
         keepForever = c.v(.keepForever, false); stage = c.v(.stage, .listed); progress = c.v(.progress, 0)
@@ -438,7 +438,7 @@ extension Episode {
 extension Show {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.init(title: c.v(.title, ""), author: c.v(.author, ""), hue: c.v(.hue, 0.6))
+        self.init(title: c.v(.title, "").readable, author: c.v(.author, "").readable, hue: c.v(.hue, 0.6))
         id = c.v(.id, id); feedID = c.v(.feedID, nil); feedURL = c.v(.feedURL, nil)
         youtubeChannelURL = c.v(.youtubeChannelURL, nil)
         youtubeCatalogRevision = c.v(.youtubeCatalogRevision, 0)
@@ -447,7 +447,7 @@ extension Show {
         youtubeCatalogScannedChannelURL = c.v(.youtubeCatalogScannedChannelURL, nil)
         youtubePlaybackVideo = c.v(.youtubePlaybackVideo, false)
         artworkURL = c.v(.artworkURL, nil)
-        isFiles = c.v(.isFiles, false); summary = c.v(.summary, "")
+        isFiles = c.v(.isFiles, false); summary = c.v(.summary, "").readable
         keepAvailable = c.v(.keepAvailable, Mechanics.defaultAvailablePerShow)
         customArtwork = c.v(.customArtwork, nil); showsBorder = c.v(.showsBorder, false)
         borderHue = c.v(.borderHue, 0.6); borderWidth = c.v(.borderWidth, 6)

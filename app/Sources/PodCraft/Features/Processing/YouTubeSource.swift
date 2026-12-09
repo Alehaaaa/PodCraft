@@ -979,12 +979,7 @@ enum YouTubeSource {
             let clean = rows[(timeIndex+1)...].joined(separator: " ")
                 .replacingOccurrences(of: #"<[^>]*>"#, with: "", options: .regularExpression)
                 .replacingOccurrences(of: #"(?:^|\s)>>\s*"#, with: " ", options: .regularExpression)
-                .replacingOccurrences(of: "&amp;", with: "&")
-                .replacingOccurrences(of: "&lt;", with: "<")
-                .replacingOccurrences(of: "&gt;", with: ">")
-                .replacingOccurrences(of: "&quot;", with: "\"")
-                .replacingOccurrences(of: "&#39;", with: "'")
-                .replacingOccurrences(of: "&nbsp;", with: " ")
+                .htmlDecoded
                 .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             guard !clean.isEmpty, clean.count <= 1500 else { continue }

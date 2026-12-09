@@ -134,7 +134,7 @@ final class Store {
 
     private func loadCache() {
         let url = isStandalone ? standaloneCacheURL : companionCacheURL
-        library = (try? Data(contentsOf: url)).flatMap { try? Self.decoder.decode(RemoteLibrary.self, from: $0) }
+        library = (try? Data(contentsOf: url)).flatMap { try? Self.decoder.decode(RemoteLibrary.self, from: $0) }?.readable
     }
 
     private func saveCache(_ lib: RemoteLibrary) {
@@ -339,7 +339,7 @@ final class Store {
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             if status == 403 { message = "This code is no longer valid. Scan the new one in PodCraft’s Settings on your Mac."; return }
             guard status == 200 else { message = "\(macName) answered with an error (\(status))."; return }
-            let lib = try Self.decoder.decode(RemoteLibrary.self, from: data)
+            let lib = try Self.decoder.decode(RemoteLibrary.self, from: data).readable
             library = lib
             macName = lib.name
             defaults.set(macName, forKey: "macName")

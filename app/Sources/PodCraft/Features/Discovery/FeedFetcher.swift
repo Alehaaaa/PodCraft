@@ -98,7 +98,7 @@ enum FeedFetcher {
         let resp = try JSONDecoder().decode(Resp.self, from: data)
         let results: [SearchResult] = resp.results.compactMap { r -> SearchResult? in
             guard let f = r.feedUrl else { return nil }
-            return SearchResult(title: r.collectionName ?? "Untitled", author: r.artistName ?? "", feedURL: f, artwork: r.artworkUrl600)
+            return SearchResult(title: (r.collectionName ?? "Untitled").readable, author: (r.artistName ?? "").readable, feedURL: f, artwork: r.artworkUrl600)
         }
         return deduplicated(results)
     }
@@ -140,7 +140,7 @@ enum FeedFetcher {
         for (id, item) in records where byID[id]?.feedUrl == nil { byID[id] = item }
         return chart.feed.results.compactMap { item in
             guard let found = byID[item.id], let feed = found.feedUrl else { return nil }
-            return SearchResult(title: item.name, author: item.artistName, feedURL: feed,
+            return SearchResult(title: item.name.readable, author: item.artistName.readable, feedURL: feed,
                                 artwork: found.artworkUrl600 ?? item.artworkUrl100,
                                 storeURL: found.collectionViewUrl ?? item.url)
         }
@@ -246,7 +246,7 @@ private final class RSSParser: NSObject, XMLParserDelegate {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if inItem {
             switch name {
-            case "title": current?.title = t
+            case "title": current?.title = t.readable
             case "description", "itunes:summary", "summary", "content":
                 if current?.summary.isEmpty ?? false { current?.summary = Self.strip(t) }
             case "pubDate", "published": current?.published = FeedFetcher.parseDate(t)
@@ -262,8 +262,8 @@ private final class RSSParser: NSObject, XMLParserDelegate {
             }
         } else {
             switch name {
-            case "title": if result.title.isEmpty { result.title = t }
-            case "itunes:author": if result.author.isEmpty { result.author = t }
+            case "title": if result.title.isEmpty { result.title = t.readable }
+            case "itunes:author": if result.author.isEmpty { result.author = t.readable }
             case "description": if result.summary.isEmpty { result.summary = Self.strip(t) }
             case "language", "dc:language": if result.language == nil, !t.isEmpty { result.language = t }
             default: break
@@ -274,11 +274,7 @@ private final class RSSParser: NSObject, XMLParserDelegate {
 
     static func strip(_ html: String) -> String {
         html.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
-            .replacingOccurrences(of: "&amp;", with: "&")
-            .replacingOccurrences(of: "&nbsp;", with: " ")
-            .replacingOccurrences(of: "&quot;", with: "\"")
-            .replacingOccurrences(of: "&#39;", with: "'")
-            .replacingOccurrences(of: "&lt;", with: "<")
-            .replacingOccurrences(of: "&gt;", with: ">")
+            .readable
+            .replacingOccurrences(of: "\u{00A0}", with: " ")
     }
 }
