@@ -19,6 +19,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "2.4",
+          "buildVersion": "202612091039",
+          "date": "2026-12-09",
+          "localizedDescription": "iPhone 2.4: episode titles and text without HTML escapes or garbled accents",
+          "downloadURL": "https://raw.githubusercontent.com/Alehaaaa/PodCraft/main/altstore/PodCraft-2.4-202612091039.ipa",
+          "size": 7757789,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "2.3",
           "buildVersion": "202612091009",
           "date": "2026-12-09",
