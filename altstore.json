@@ -19,6 +19,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "2.1",
+          "buildVersion": "202612090928",
+          "date": "2026-12-09",
+          "localizedDescription": "iPhone 2.1: explore any podcast before adding it, with Add to Library on top",
+          "downloadURL": "https://raw.githubusercontent.com/Alehaaaa/PodCraft/main/altstore/PodCraft-2.1-202612090928.ipa",
+          "size": 7476670,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "2.0",
           "buildVersion": "202611270615",
           "date": "2026-11-27",
