@@ -518,7 +518,7 @@ final class DiscoverFeed {
         UserDefaults.standard.set(showGenres, forKey: "discoverShowGenres2")
     }
 
-    func genre(of show: RemoteShow) -> DiscoverGenre? { showGenres[show.id].flatMap(DiscoverGenre.matching) }
+    func genre(of show: RemoteShow) -> DiscoverGenre? { showGenres[show.id].flatMap { DiscoverGenre.matching($0) } }
 
     /// The genres of the shows you follow, the most followed first.
     func yourGenres(_ store: Store) -> [DiscoverGenre] {
