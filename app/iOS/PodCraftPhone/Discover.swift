@@ -955,7 +955,7 @@ struct DiscoverPersonPage: View {
 
                 if !theirShows.isEmpty {
                     DiscoverSection(title: "Their Shows") {
-                        ShelfRow { ForEach(theirShows) { DiscoverShowTile(link: $0, size: 130) } }
+                        ShelfRow { ForEach(theirShows, id: \.id) { DiscoverShowTile(link: $0, size: 130) } }
                     }
                 }
 
