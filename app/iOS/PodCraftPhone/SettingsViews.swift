@@ -281,6 +281,8 @@ struct SettingsView: View {
 
                 DownloadsSettingsSection()
 
+                DiscoverRegionSection()
+
                 Section {
                     Button("Check for Updates") { Task { result = await updater.check(server: updateServer) } }
                 } header: {

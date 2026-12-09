@@ -78,12 +78,13 @@ enum FeedReader {
                           summary: parser.channel.summary,
                           artwork: showArt,
                           episodes: episodes,
-                          language: parser.channel.language.isEmpty ? nil : parser.channel.language)
+                          language: parser.channel.language.isEmpty ? nil : parser.channel.language,
+                          categories: parser.channel.categories.isEmpty ? nil : parser.channel.categories)
     }
 }
 
 private final class RSSParser: NSObject, XMLParserDelegate {
-    struct Channel { var title = "", author = "", summary = "", language = "", image: String? }
+    struct Channel { var title = "", author = "", summary = "", language = "", image: String?, categories: [String] = [] }
     struct Item {
         var title = "", guid = "", summary = "", pubDate = "", duration = "", type = ""
         var enclosure: String?
@@ -125,6 +126,10 @@ private final class RSSParser: NSObject, XMLParserDelegate {
         case "podcast:transcript":
             if let url = attributes["url"], !url.isEmpty {
                 current?.transcripts.append((url, (attributes["type"] ?? "").lowercased()))
+            }
+        case "itunes:category":
+            if current == nil, let text = attributes["text"], !text.isEmpty, !channel.categories.contains(text) {
+                channel.categories.append(text.replacingOccurrences(of: "&amp;", with: "&"))
             }
         case "itunes:image":
             if let href = attributes["href"] {

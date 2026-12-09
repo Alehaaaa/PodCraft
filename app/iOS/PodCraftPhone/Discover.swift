@@ -58,6 +58,22 @@ struct DiscoverGenre: Hashable, Identifiable {
 
     static func with(id: String) -> DiscoverGenre? { all.first { $0.id == id } }
 
+    /// The word a Spanish-speaking country's directory knows the genre by, to search with.
+    private static let spanish = ["crime": "true crime", "news": "noticias", "politics": "política", "comedy": "comedia",
+                                  "society": "sociedad", "history": "historia", "science": "ciencia", "technology": "tecnología",
+                                  "business": "negocios", "sports": "deportes", "health": "salud", "tv": "cine y series",
+                                  "music": "música", "arts": "arte", "fiction": "ficción", "documentary": "documental",
+                                  "education": "educación", "kids": "niños", "religion": "espiritualidad", "leisure": "ocio"]
+
+    func searchTerm(for region: String) -> String {
+        DiscoverRegion.isSpanish(region) ? (Self.spanish[id] ?? title) : title
+    }
+
+    /// The genre of a feed's categories (Apple's English names), the most specific one.
+    static func matching(categories: [String]) -> DiscoverGenre? {
+        categories.reversed().lazy.compactMap { c in all.first { $0.appleID != nil && $0.title.caseInsensitiveCompare(c) == .orderedSame } }.first
+    }
+
     /// The genre a show belongs to, from Apple's ids (the show's own genre comes first).
     static func matching(_ appleIDs: [String]) -> DiscoverGenre? {
         for raw in appleIDs {
@@ -76,10 +92,6 @@ enum DiscoverRegion {
         Locale.current.localizedString(forRegionCode: code.uppercased()) ?? code.uppercased()
     }
 
-    static func flag(_ code: String) -> String {
-        code.uppercased().unicodeScalars.compactMap { UnicodeScalar(127397 + $0.value) }.map(String.init).joined()
-    }
-
     static var choices: [String] {
         let here = device
         return codes.contains(here) ? codes : [here] + codes
@@ -91,13 +103,20 @@ enum DiscoverRegion {
 /// Someone to find on podcasts: their own shows, and the episodes of other shows they appear on.
 struct DiscoverPerson: Hashable, Identifiable {
     var name: String
+    /// A picture to show when Wikipedia has none: the artwork of their show, or of the episode they're on.
+    var artwork: URL? = nil
     var id: String { name }
+
+    static func == (a: Self, b: Self) -> Bool { a.name == b.name }
+    func hash(into h: inout Hasher) { h.combine(name) }
 
     private static let global = ["Barack Obama", "Michelle Obama", "Taylor Swift", "Malcolm Gladwell", "Brené Brown",
                                  "Neil deGrasse Tyson", "Yuval Noah Harari", "Conan O'Brien", "Pedro Pascal", "Mel Robbins",
                                  "Billie Eilish", "Tom Hanks", "LeBron James", "Esther Perel"]
-    private static let spain = ["Ibai Llanos", "David Broncano", "Jordi Évole", "Rosalía", "Rafa Nadal", "Andreu Buenafuente",
-                                "Iñaki Gabilondo", "Pedro Almodóvar", "Penélope Cruz", "Javier Bardem"]
+    private static let spain = ["Ibai Llanos", "David Broncano", "Jordi Évole", "Jordi Wild", "Rosalía", "Rafa Nadal",
+                                "Andreu Buenafuente", "Ignatius Farray", "Henar Álvarez", "Carolina Iglesias", "Quequé",
+                                "Iñaki Gabilondo", "Pedro Almodóvar", "Penélope Cruz", "Javier Bardem", "Ana Morgade",
+                                "Javier Sardá", "Marc Giró", "Lola Índigo", "Aitana"]
     private static let latam = ["Bad Bunny", "Shakira", "Lionel Messi", "Guillermo del Toro", "Karol G", "Ricardo Darín",
                                 "Gael García Bernal", "Residente"]
     private static let britain = ["David Attenborough", "Stephen Fry", "Louis Theroux", "Dua Lipa", "Gary Lineker", "Adele",
@@ -118,10 +137,58 @@ struct DiscoverPerson: Hashable, Identifiable {
     private static let notAPerson = ["media", "podcast", "network", "studio", "radio", "news", "times", "production",
                                      "wondery", "npr", "bbc", "iheart", "audio", "group", "inc", "llc", "cadena", "ser",
                                      "cope", "onda", "public", "the ", "spotify", "ted", "magazine", "channel", "tv",
-                                     "press", "company", "show", "sounds", "original", "universidad", "university"]
+                                     "press", "company", "show", "sounds", "original", "universidad", "university", "cannon",
+                                     "club", "project", "pod", "team", "crew", "collective", "house", "records", "films"]
+    /// Words a title can start with that aren't the start of a name.
+    private static let notAName: Set<String> = ["el", "la", "los", "las", "lo", "un", "una", "the", "a", "an", "de", "del",
+                                                "por", "qué", "que", "cómo", "como", "por qué", "with", "con", "en", "y",
+                                                "and", "my", "our", "your", "mi", "tu", "su", "this", "este", "esta", "episode",
+                                                "episodio", "capítulo", "parte", "part", "especial", "special", "bonus",
+                                                "live", "directo", "season", "temporada", "nuevo", "new", "best", "top",
+                                                "feat", "ft", "vs", "entrevista", "interview", "q", "ep", "ask", "dear", "mr",
+                                                "mrs", "dr", "san", "santa", "real", "gran", "big", "little", "black", "white",
+                                                "trailer", "extra", "hoy", "today", "happy", "feliz", "all", "todo", "todos"]
+
+    /// Whether a short run of words looks like someone's name: two to four capitalised words, not a phrase.
+    static func looksLikeName(_ words: [Substring]) -> Bool {
+        guard (2...4).contains(words.count) else { return false }
+        let joined = words.joined(separator: " ").lowercased()
+        guard let first = words.first?.lowercased(), !notAName.contains(first),
+              !notAPerson.contains(where: { joined.contains($0) }) else { return false }
+        return words.allSatisfy { w in
+            guard let c = w.first, c.isUppercase, w.count >= 2, !w.contains(where: \.isNumber) else { return false }
+            // SHOUTED words are titles, not names.
+            return w.dropFirst().contains(where: \.isLowercase)
+        }
+    }
+
+    /// Names in an episode title, like "Bruno Sol & Dani Quesada" in "#395 - Bruno Sol & Dani Quesada | …".
+    static func names(in title: String) -> [String] {
+        var text = title
+        for sep in [" y ", " and ", " with ", " con ", " ft. ", " feat. ", " x ", " vs. ", " vs "] {
+            text = text.replacingOccurrences(of: sep, with: "|")
+        }
+        let parts = text.components(separatedBy: CharacterSet(charactersIn: "|-–—:,&()[]#/+¿?¡!\"“”«».;"))
+        var found: [String] = []
+        for part in parts {
+            let words = part.split(separator: " ")
+            // The longest run of capitalised words in the part.
+            var run: [Substring] = []
+            func flush() { if looksLikeName(run) { found.append(run.joined(separator: " ")) }; run = [] }
+            for w in words {
+                if w.first?.isUppercase == true { run.append(w) } else { flush() }
+            }
+            flush()
+        }
+        return found
+    }
 
     /// The hosts and authors of shows in the library: names that look like a person's.
     static func hosts(of shows: [RemoteShow]) -> [DiscoverPerson] {
+        hostCandidates(of: shows)
+    }
+
+    private static func hostCandidates(of shows: [RemoteShow]) -> [DiscoverPerson] {
         var seen = Set<String>()
         var people: [DiscoverPerson] = []
         for show in shows {
@@ -131,12 +198,9 @@ struct DiscoverPerson: Hashable, Identifiable {
                 .split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
             for name in names {
                 let words = name.split(separator: " ")
-                let lower = name.lowercased()
-                guard (2...4).contains(words.count), !name.contains(where: \.isNumber),
-                      words.allSatisfy({ $0.first?.isUppercase == true }),
-                      !notAPerson.contains(where: { lower.contains($0) }),
-                      seen.insert(lower).inserted else { continue }
-                people.append(DiscoverPerson(name: name))
+                guard looksLikeName(words), name.caseInsensitiveCompare(show.title) != .orderedSame,
+                      seen.insert(name.lowercased()).inserted else { continue }
+                people.append(DiscoverPerson(name: name, artwork: show.artwork))
             }
         }
         return people
@@ -148,6 +212,18 @@ struct DiscoverEpisode: Hashable, Identifiable {
     var episode: RemoteEpisode
     var show: PodcastLink
     var id: String { episode.id }
+}
+
+extension PodcastLink {
+    /// Without repeats: the same feed, or the same show listed twice in the directory under one name.
+    static func unique(_ links: [PodcastLink]) -> [PodcastLink] {
+        var ids = Set<String>(), titles = Set<String>()
+        return links.filter { link in
+            let title = link.title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+                + "|" + link.author.lowercased()
+            return ids.insert(link.id).inserted && titles.insert(title).inserted
+        }
+    }
 }
 
 /// The "See All" pages of Discover's rows.
@@ -187,8 +263,21 @@ struct WikiPerson: Decodable {
     var photo: URL? { type == "disambiguation" ? nil : thumbnail.flatMap { URL(string: $0.source) } }
 }
 
+/// Decodes what it can: one odd entry doesn't empty the whole list.
+private struct Lenient<T: Decodable>: Decodable {
+    var value: T?
+    init(from decoder: Decoder) throws { value = try? T(from: decoder) }
+}
+
 extension Directory {
-    private struct Page<T: Decodable>: Decodable { var results: [T] }
+    private struct Page<T: Decodable>: Decodable {
+        var results: [T]
+        init(from decoder: Decoder) throws {
+            enum Keys: String, CodingKey { case results }
+            let c = try decoder.container(keyedBy: Keys.self)
+            results = try c.decode([Lenient<T>].self, forKey: .results).compactMap(\.value)
+        }
+    }
 
     private static func get(_ url: URL?) async -> Data? {
         guard let url else { return nil }
@@ -224,11 +313,12 @@ extension Directory {
     }
 
     /// Shows matching a search, in one country's directory.
-    static func searchShows(_ term: String, country: String, limit: Int = 30) async -> [DirectoryResult] {
+    static func searchShows(_ term: String, country: String, limit: Int = 30, genre: Int? = nil) async -> [DirectoryResult] {
         var c = URLComponents(string: "https://itunes.apple.com/search")!
         c.queryItems = [.init(name: "media", value: "podcast"), .init(name: "entity", value: "podcast"),
                         .init(name: "country", value: country), .init(name: "limit", value: String(limit)),
                         .init(name: "term", value: term)]
+        if let genre { c.queryItems?.append(.init(name: "genreId", value: String(genre))) }
         guard let data = await get(c.url) else { return [] }
         return ((try? JSONDecoder().decode(Page<DirectoryResult>.self, from: data))?.results ?? []).filter { $0.feedUrl != nil }
     }
@@ -332,26 +422,43 @@ final class DiscoverFeed {
     private(set) var people: [String: WikiPerson?] = [:]
     /// Each library show's Apple genres, by show id (kept between launches; empty when not found).
     private(set) var showGenres: [String: [String]]
+    /// Charts that came back empty this time (tried again on the next visit or pull to refresh).
+    private(set) var failedCharts: Set<String> = []
+    /// People found in the titles of recent episodes of your shows, who Wikipedia knows.
+    private(set) var guests: [DiscoverPerson]?
+    /// Hosts of your shows who Wikipedia knows.
+    private(set) var hosts: [DiscoverPerson]?
 
     @ObservationIgnored private var inFlight: Set<String> = []
 
     init() {
         let saved = UserDefaults.standard.string(forKey: "discoverRegion")
         region = saved ?? DiscoverRegion.device
-        showGenres = (UserDefaults.standard.dictionary(forKey: "discoverShowGenres") as? [String: [String]]) ?? [:]
+        showGenres = (UserDefaults.standard.dictionary(forKey: "discoverShowGenres2") as? [String: [String]]) ?? [:]
     }
 
     private func key(_ genre: DiscoverGenre?) -> String { region + "|" + (genre?.id ?? "all") }
 
     func chart(_ genre: DiscoverGenre?) -> [PodcastLink]? { charts[key(genre)] }
+    func chartFailed(_ genre: DiscoverGenre?) -> Bool { failedCharts.contains(key(genre)) && charts[key(genre)] == nil }
     func newest(_ genre: DiscoverGenre?) -> [DiscoverEpisode]? { episodes[key(genre)] }
 
     func loadChart(_ genre: DiscoverGenre?, force: Bool = false) async {
         let region = region, key = key(genre)
         guard force || charts[key] == nil, inFlight.insert("chart" + key).inserted else { return }
         defer { inFlight.remove("chart" + key) }
+        failedCharts.remove(key)
         var found: [DirectoryResult]
-        if let genre, genre.appleID == nil {
+        if let genre, let appleID = genre.appleID {
+            // Apple's chart for the genre; where a country has none, the directory's shows in that genre.
+            found = await Directory.chart(region: region, genre: appleID)
+            if found.isEmpty {
+                found = await Directory.searchShows(genre.searchTerm(for: region), country: region, limit: 50, genre: appleID)
+            }
+            if found.isEmpty {
+                found = await Directory.searchShows(genre.searchTerm(for: region), country: region, limit: 50)
+            }
+        } else if let genre {
             // A theme without an Apple genre: the shows its searches find, the first of each search first.
             var lists: [[DirectoryResult]] = []
             for term in genre.terms { lists.append(await Directory.searchShows(term, country: region, limit: 25)) }
@@ -361,10 +468,10 @@ final class DiscoverFeed {
                 for list in lists where i < list.count && seen.insert(list[i].collectionId).inserted { found.append(list[i]) }
             }
         } else {
-            found = await Directory.chart(region: region, genre: genre?.appleID)
-            if found.isEmpty, let genre { found = await Directory.searchShows(genre.title, country: region) }
+            found = await Directory.chart(region: region, genre: nil)
         }
-        charts[key] = found.compactMap(PodcastLink.init)
+        let links = PodcastLink.unique(found.compactMap(PodcastLink.init))
+        if links.isEmpty { failedCharts.insert(key) } else { charts[key] = links }
     }
 
     /// The newest episodes from a chart's top shows (the chart loads first).
@@ -389,9 +496,18 @@ final class DiscoverFeed {
 
     /// Finds the genres of library shows not looked up yet (a few each time, to go easy on the directory).
     func loadLibraryGenres(_ store: Store) async {
-        let todo = store.shows.filter { showGenres[$0.id] == nil }.prefix(10)
-        guard !todo.isEmpty, inFlight.insert("genres").inserted else { return }
-        defer { inFlight.remove("genres") }
+        // Shows read from their feeds say their own categories: no directory search needed.
+        for show in store.shows where showGenres[show.id]?.isEmpty != false {
+            if let g = show.categories.flatMap(DiscoverGenre.matching(categories:)), let id = g.appleID {
+                showGenres[show.id] = [String(id)]
+            }
+        }
+        let todo = store.shows.filter { showGenres[$0.id] == nil }.prefix(6)
+        guard inFlight.insert("genres").inserted else { return }
+        defer {
+            inFlight.remove("genres")
+            UserDefaults.standard.set(showGenres, forKey: "discoverShowGenres2")
+        }
         for show in todo {
             let found = await Directory.searchShows(show.title, country: region, limit: 5)
             let match = found.first { $0.feedUrl.flatMap(URL.init(string:)).map(Subscription.id(for:)) == show.id }
@@ -399,7 +515,7 @@ final class DiscoverFeed {
                 ?? found.first { show.author.isEmpty || ($0.artistName ?? "").localizedCaseInsensitiveContains(show.author) }
             showGenres[show.id] = match?.genreIds ?? []
         }
-        UserDefaults.standard.set(showGenres, forKey: "discoverShowGenres")
+        UserDefaults.standard.set(showGenres, forKey: "discoverShowGenres2")
     }
 
     func genre(of show: RemoteShow) -> DiscoverGenre? { showGenres[show.id].flatMap(DiscoverGenre.matching) }
@@ -447,7 +563,39 @@ final class DiscoverFeed {
         await loadLibraryGenres(store)
         for g in yourGenres(store).prefix(3) { await loadChart(g, force: force) }
         for a in anchors(store) { await loadChart(a.genre) }
+        await loadPeople(store)
         await trending
+    }
+
+    /// Hosts of your shows and guests named in their recent episodes, kept only when Wikipedia knows them
+    /// (which also brings their photo), so show names and phrases don't pass for people.
+    func loadPeople(_ store: Store, force: Bool = false) async {
+        guard force || hosts == nil || guests == nil, inFlight.insert("people").inserted else { return }
+        defer { inFlight.remove("people") }
+        let hostCandidates = Array(DiscoverPerson.hosts(of: store.shows).prefix(24))
+        let hostNames = Set(hostCandidates.map { $0.name.lowercased() })
+        var counts: [String: Int] = [:], art: [String: URL] = [:], order: [String] = []
+        for e in store.latest.prefix(150) {
+            for name in DiscoverPerson.names(in: e.title) where !hostNames.contains(name.lowercased()) {
+                if counts[name] == nil { order.append(name) }
+                counts[name, default: 0] += 1
+                if art[name] == nil { art[name] = e.artwork ?? store.show(e.showID)?.artwork }
+            }
+        }
+        let guestCandidates = order.sorted { (counts[$0] ?? 0) > (counts[$1] ?? 0) }.prefix(30)
+            .map { DiscoverPerson(name: $0, artwork: art[$0]) }
+        let all = hostCandidates + guestCandidates
+        let spanish = DiscoverRegion.isSpanish(region)
+        let todo = all.map(\.name).filter { people[$0] == nil }
+        var found: [String: WikiPerson?] = [:]
+        await withTaskGroup(of: (String, WikiPerson?).self) { group in
+            for name in todo { group.addTask { (name, await Wiki.person(name, spanish: spanish)) } }
+            for await (name, wiki) in group { found[name] = wiki }
+        }
+        for (name, wiki) in found { people[name] = .some(wiki) }
+        // A host needs Wikipedia to know them; a guest also needs a photo (titles are noisier than author fields).
+        hosts = hostCandidates.filter { person($0.name) != nil }
+        guests = guestCandidates.filter { person($0.name)?.photo != nil }
     }
 }
 
@@ -462,6 +610,8 @@ struct DiscoverHome: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 32) {
+                TabHeader(title: "Discover") { EmptyView() }
+                    .padding(.bottom, -14)
                 let country = DiscoverRegion.name(feed.region)
                 let fresh = freshFromYourShows
                 if !fresh.isEmpty {
@@ -469,7 +619,7 @@ struct DiscoverHome: View {
                         ShelfRow { ForEach(fresh.prefix(10)) { DiscoverEpisodeCard(episode: $0) } }
                     }
                 }
-                if feed.chart(nil)?.isEmpty == true {
+                if feed.chartFailed(nil) {
                     offline
                 } else {
                     episodeRow(title: "Trending in \(country)", note: "New from the country’s top shows.",
@@ -489,12 +639,8 @@ struct DiscoverHome: View {
                 DiscoverSection(title: "People", note: "Their shows, and the episodes they’re on.") {
                     ShelfRow { ForEach(DiscoverPerson.featured(for: feed.region)) { DiscoverPersonBubble(person: $0) } }
                 }
-                let hosts = DiscoverPerson.hosts(of: store.shows)
-                if !hosts.isEmpty {
-                    DiscoverSection(title: "Hosts You Listen To", note: "Find them on other shows.") {
-                        ShelfRow { ForEach(hosts.prefix(20)) { DiscoverPersonBubble(person: $0) } }
-                    }
-                }
+                peopleRow(title: "Hosts You Listen To", note: "Find them on other shows.", people: feed.hosts)
+                peopleRow(title: "Guests on Your Shows", note: "From your shows’ recent episodes.", people: feed.guests)
                 if !yours.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Your Genres").font(.title2.bold()).accessibilityAddTraits(.isHeader)
@@ -513,7 +659,25 @@ struct DiscoverHome: View {
             .padding(.vertical)
         }
         .task(id: feed.region) { await feed.loadHome(store) }
-        .refreshable { await feed.loadHome(store, force: true) }
+        .refreshable { await feed.loadHome(store, force: true); await feed.loadPeople(store, force: true) }
+    }
+
+    @ViewBuilder
+    private func peopleRow(title: String, note: String, people: [DiscoverPerson]?) -> some View {
+        if people?.isEmpty != true {
+            DiscoverSection(title: title, note: note) {
+                ShelfRow {
+                    if let people {
+                        ForEach(people.prefix(24)) { DiscoverPersonBubble(person: $0) }
+                    } else {
+                        ForEach(0..<4, id: \.self) { _ in
+                            Circle().fill(Color.primary.opacity(0.07)).frame(width: 88, height: 88).frame(width: 96)
+                        }
+                    }
+                }
+                .scrollDisabled(people == nil)
+            }
+        }
     }
 
     private var freshFromYourShows: [RemoteEpisode] {
@@ -797,7 +961,7 @@ struct DiscoverPersonBubble: View {
     var body: some View {
         NavigationLink(value: person) {
             VStack(spacing: 8) {
-                PersonAvatar(name: person.name, photo: feed.person(person.name)?.photo)
+                PersonAvatar(name: person.name, photo: feed.person(person.name)?.photo ?? person.artwork)
                 Text(person.name).font(.caption.weight(.semibold)).lineLimit(2).multilineTextAlignment(.center)
             }
             .frame(width: 96)
@@ -876,7 +1040,7 @@ struct DiscoverGenrePage: View {
                         .offset(x: 18)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(genre.title).font(.largeTitle.bold())
-                        Text("\(DiscoverRegion.flag(feed.region)) Popular in \(DiscoverRegion.name(feed.region))")
+                        Text("Popular in \(DiscoverRegion.name(feed.region))")
                             .font(.subheadline.weight(.medium)).opacity(0.85)
                     }
                     .foregroundStyle(.white)
@@ -900,18 +1064,21 @@ struct DiscoverGenrePage: View {
                 }
 
                 DiscoverSection(title: "Top Shows") {
-                    if let links = feed.chart(genre) {
-                        if links.isEmpty {
-                            Text("Nothing in this genre for \(DiscoverRegion.name(feed.region)) right now.")
-                                .foregroundStyle(.secondary).padding(.horizontal)
-                        } else {
-                            LazyVGrid(columns: columns, spacing: 22) {
-                                ForEach(Array(links.enumerated()), id: \.element.id) { i, link in
-                                    DiscoverShowTile(link: link, rank: genre.appleID == nil ? nil : i + 1)
-                                }
-                            }
-                            .padding(.horizontal)
+                    if feed.chartFailed(genre) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Label("Couldn’t load this genre’s shows.", systemImage: "wifi.exclamationmark")
+                                .font(.subheadline).foregroundStyle(.secondary)
+                            Button("Try Again") { Task { await feed.loadNewest(genre, store: store, force: true) } }
+                                .buttonStyle(.glassProminent)
                         }
+                        .padding(.horizontal)
+                    } else if let links = feed.chart(genre) {
+                        LazyVGrid(columns: columns, spacing: 22) {
+                            ForEach(Array(links.enumerated()), id: \.element.id) { i, link in
+                                DiscoverShowTile(link: link, rank: genre.appleID == nil ? nil : i + 1)
+                            }
+                        }
+                        .padding(.horizontal)
                     } else {
                         ProgressView().frame(maxWidth: .infinity, minHeight: 120)
                     }
@@ -939,7 +1106,7 @@ struct DiscoverPersonPage: View {
             VStack(alignment: .leading, spacing: 26) {
                 let wiki = feed.person(person.name)
                 VStack(spacing: 10) {
-                    PersonAvatar(name: person.name, photo: wiki?.photo, size: 132)
+                    PersonAvatar(name: person.name, photo: wiki?.photo ?? person.artwork, size: 132)
                         .shadow(color: .black.opacity(0.2), radius: 14, y: 8)
                     Text(person.name).font(.title.bold()).multilineTextAlignment(.center)
                     if let line = wiki?.description, !line.isEmpty {
@@ -992,7 +1159,7 @@ struct DiscoverPersonPage: View {
         async let episodes = Directory.searchEpisodes(person.name, country: region)
         let name = fold(person.name)
         let own = await shows.filter { fold($0.artistName ?? "").contains(name) || fold($0.collectionName).contains(name) }
-        theirShows = own.compactMap(PodcastLink.init)
+        theirShows = PodcastLink.unique(own.compactMap(PodcastLink.init))
         let ownIDs = Set(theirShows.map(\.id))
         let found = await episodes
         // Episodes that name them, from other people's shows first; at most two from any one show.
@@ -1009,22 +1176,22 @@ struct DiscoverPersonPage: View {
     private func fold(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
 }
 
-/// The country Discover's charts come from.
-struct DiscoverRegionMenu: View {
+/// The country Discover's charts come from, in Settings.
+struct DiscoverRegionSection: View {
     @State private var feed = DiscoverFeed.shared
 
     var body: some View {
-        Menu {
+        Section {
             Picker("Country", selection: $feed.region) {
-                ForEach(DiscoverRegion.choices, id: \.self) { code in
-                    Text("\(DiscoverRegion.flag(code))  \(DiscoverRegion.name(code))").tag(code)
+                ForEach(DiscoverRegion.choices.sorted { DiscoverRegion.name($0) < DiscoverRegion.name($1) }, id: \.self) {
+                    Text(DiscoverRegion.name($0)).tag($0)
                 }
             }
-        } label: {
-            Text(DiscoverRegion.flag(feed.region)).font(.title3)
+        } header: {
+            Text("Discover")
+        } footer: {
+            Text("Charts, trending episodes and genres come from this country’s podcast directory.")
         }
-        .accessibilityLabel("Country")
-        .accessibilityValue(DiscoverRegion.name(feed.region))
     }
 }
 
