@@ -26,6 +26,8 @@ struct RemoteShow: Codable, Identifiable, Hashable {
     var episodes: [RemoteEpisode]
     /// The feed's language ("en-us"), for transcribing on the phone. Not sent by the Mac.
     var language: String?
+    /// The feed's Apple Podcasts categories (<itunes:category>), main ones before their subcategories. Not sent by the Mac.
+    var categories: [String]? = nil
 }
 
 struct RemoteChapter: Codable, Hashable, Identifiable {

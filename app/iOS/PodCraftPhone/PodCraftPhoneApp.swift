@@ -119,6 +119,8 @@ struct HomeView: View {
         NavigationStack(path: $r.home) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
+                    TabHeader(title: "Home") { ConnectionMenu() }
+                        .padding(.bottom, -12)
                     if let message = store.message { StatusBanner(text: message) }
                     UpdateBanner()
                     if store.shows.isEmpty {
@@ -182,13 +184,31 @@ struct HomeView: View {
                 .padding(.vertical)
             }
             .navigationTitle("Home")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) { ConnectionMenu() }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .refreshable { await store.refresh() }
             .navigationDestination(for: RemoteShow.self) { ShowView(showID: $0.id) }
             .navigationDestination(for: UpNextRoute.self) { _ in UpNextView() }
         }
+    }
+}
+
+/// A tab's large title with its buttons on the same line (in place of the navigation bar's).
+struct TabHeader<Trailing: View>: View {
+    let title: String
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Text(title)
+                .font(.largeTitle.bold())
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            trailing()
+        }
+        .frame(minHeight: 52)
+        .padding(.horizontal)
     }
 }
 
@@ -220,21 +240,28 @@ struct ConnectionMenu: View {
     @State private var adding = false
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 10) {
             if store.isStandalone {
-                Button("Add a Show", systemImage: "plus") { adding = true }
+                Button { adding = true } label: { icon("plus") }
+                    .accessibilityLabel("Add a Show")
             }
             Button {
                 settings = true
             } label: {
-                Image(systemName: store.message != nil || store.sync.error != nil ? "exclamationmark.icloud"
-                                  : updater.available != nil ? "arrow.down.app.fill"
-                                  : store.sync.syncing ? "arrow.triangle.2.circlepath.icloud" : "gearshape")
+                icon(store.message != nil || store.sync.error != nil ? "exclamationmark.icloud"
+                     : updater.available != nil ? "arrow.down.app.fill"
+                     : store.sync.syncing ? "arrow.triangle.2.circlepath.icloud" : "gearshape")
             }
             .accessibilityLabel("Settings")
         }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
         .sheet(isPresented: $settings) { SettingsView() }
         .sheet(isPresented: $adding) { AddShowView() }
+    }
+
+    private func icon(_ name: String) -> some View {
+        Image(systemName: name).font(.title3.weight(.medium)).foregroundStyle(.primary).frame(width: 30, height: 30)
     }
 }
 
@@ -327,6 +354,8 @@ struct BrowseView: View {
         NavigationStack(path: $r.browse) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 30) {
+                    TabHeader(title: "Browse") { ConnectionMenu() }
+                        .padding(.bottom, -14)
                     if let message = store.message { StatusBanner(text: message) }
                     if store.shows.isEmpty {
                         if store.loading { ProgressView().frame(maxWidth: .infinity, minHeight: 240) }
@@ -370,7 +399,7 @@ struct BrowseView: View {
                 .padding(.vertical)
             }
             .navigationTitle("Browse")
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { ConnectionMenu() } }
+            .toolbar(.hidden, for: .navigationBar)
             .refreshable { await store.refresh() }
             .navigationDestination(for: RemoteShow.self) { ShowView(showID: $0.id) }
             .navigationDestination(for: RemoteFeed.self) { FeedView(feedID: $0.id) }
@@ -744,7 +773,7 @@ struct SearchView: View {
             }
             .navigationTitle("Discover")
             .searchable(text: $query, prompt: "Podcasts, People and Your Library")
-            .toolbar { if trimmed.isEmpty { ToolbarItem(placement: .topBarTrailing) { DiscoverRegionMenu() } } }
+            .toolbar(trimmed.isEmpty ? .hidden : .visible, for: .navigationBar)
             .task(id: trimmed) {
                 let q = trimmed
                 guard !q.isEmpty, pastedFeed == nil else { results = []; searching = false; return }
