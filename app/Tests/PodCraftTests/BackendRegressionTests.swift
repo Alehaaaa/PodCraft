@@ -28,6 +28,16 @@ final class BackendRegressionTests: XCTestCase {
         XCTAssertEqual(RSSGenerator.esc("A & B <C> \"D\""), "A &amp; B &lt;C&gt; &quot;D&quot;")
     }
 
+    func testFeedTextIsMadeReadable() {
+        XCTAssertEqual("El &#039;boquete&#039; económico".readable, "El 'boquete' económico")
+        XCTAssertEqual("El &amp;#039;boquete&amp;#039;".readable, "El 'boquete'")
+        XCTAssertEqual("Caf&eacute; &ndash; &#x2019;s &hellip;".readable, "Café – ’s …")
+        XCTAssertEqual("canciÃ³n de EspaÃ±a".readable, "canción de España")
+        XCTAssertEqual("Q&A & more; AT&T".readable, "Q&A & more; AT&T")
+        XCTAssertEqual("pâte à crêpes".readable, "pâte à crêpes")
+        XCTAssertEqual(FeedFetcher.strip("<p>Tom &amp; Jerry&#39;s</p>"), "Tom & Jerry's")
+    }
+
     func testDirectoryResultsAreDeduplicatedWithoutReordering() {
         let first = FeedFetcher.SearchResult(title: "One", author: "A", feedURL: "http://example.com/feed/", artwork: nil)
         let duplicate = FeedFetcher.SearchResult(title: "Duplicate", author: "A", feedURL: "https://example.com/feed", artwork: nil)
