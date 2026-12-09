@@ -19,6 +19,15 @@
       "category": "entertainment",
       "versions": [
         {
+          "version": "2.2",
+          "buildVersion": "202612090952",
+          "date": "2026-12-09",
+          "localizedDescription": "iPhone 2.2: Discover page with country charts, trending, For You, people and genres",
+          "downloadURL": "https://raw.githubusercontent.com/Alehaaaa/PodCraft/main/altstore/PodCraft-2.2-202612090952.ipa",
+          "size": 7708239,
+          "minOSVersion": "26.0"
+        },
+        {
           "version": "2.1",
           "buildVersion": "202612090928",
           "date": "2026-12-09",
