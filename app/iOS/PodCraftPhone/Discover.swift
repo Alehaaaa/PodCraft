@@ -70,7 +70,7 @@ struct DiscoverGenre: Hashable, Identifiable {
     }
 
     /// The genre of a feed's categories (Apple's English names), the most specific one.
-    static func matching(categories: [String]) -> DiscoverGenre? {
+    static func matching(feedCategories categories: [String]) -> DiscoverGenre? {
         categories.reversed().lazy.compactMap { c in all.first { $0.appleID != nil && $0.title.caseInsensitiveCompare(c) == .orderedSame } }.first
     }
 
@@ -272,8 +272,8 @@ private struct Lenient<T: Decodable>: Decodable {
 extension Directory {
     private struct Page<T: Decodable>: Decodable {
         var results: [T]
+        private enum Keys: String, CodingKey { case results }
         init(from decoder: Decoder) throws {
-            enum Keys: String, CodingKey { case results }
             let c = try decoder.container(keyedBy: Keys.self)
             results = try c.decode([Lenient<T>].self, forKey: .results).compactMap(\.value)
         }
@@ -498,7 +498,7 @@ final class DiscoverFeed {
     func loadLibraryGenres(_ store: Store) async {
         // Shows read from their feeds say their own categories: no directory search needed.
         for show in store.shows where showGenres[show.id]?.isEmpty != false {
-            if let g = show.categories.flatMap(DiscoverGenre.matching(categories:)), let id = g.appleID {
+            if let g = show.categories.flatMap { DiscoverGenre.matching(feedCategories: $0) }, let id = g.appleID {
                 showGenres[show.id] = [String(id)]
             }
         }
